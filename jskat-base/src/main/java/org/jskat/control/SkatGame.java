@@ -37,6 +37,10 @@ public class SkatGame {
     private JSkatView view;
     private SkatRule rules;
 
+    private String telemetryDeclarerHand = "";
+    private String telemetrySkatFound = "";
+    private String telemetryDiscards = "";
+
     private final JSkatEventBus eventBus = JSkatEventBus.INSTANCE;
 
     private final JSkatResourceBundle strings = JSkatResourceBundle.INSTANCE;
@@ -272,6 +276,10 @@ public class SkatGame {
             dealtCards.put(player, new CardList());
         }
 
+        telemetryDeclarerHand = "";
+        telemetrySkatFound = "";
+        telemetryDiscards = "";
+
         if (deck == null) {
             // Skat game has no cards, yet
             deck = new CardDeck();
@@ -291,6 +299,9 @@ public class SkatGame {
         dealCards(3, dealtCards);
         // and put two cards into the skat
         final CardList skat = new CardList(deck.remove(0), deck.remove(0));
+        if (telemetrySkatFound.isEmpty()) {
+            telemetrySkatFound = cardsToCsv(skat);
+        }
         // deal four cards
         dealCards(4, dealtCards);
         // deal three cards
@@ -498,6 +509,9 @@ public class SkatGame {
                 view.setDiscardedSkat(tableName, activePlayer, skatBefore, discardedSkat);
             }
             eventBus.post(new SkatCardsChangedEvent(tableName, discardedSkat));
+            if (telemetryDiscards.isEmpty()) {
+                telemetryDiscards = cardsToCsv(discardedSkat);
+            }
         }
     }
 
@@ -931,7 +945,10 @@ public class SkatGame {
                 data.getDeclarerScore(),
                 data.getOpponentScore(),
                 (data.isGameLost() ? Boolean.FALSE : Boolean.TRUE),
-                String.valueOf(data.getResult())
+                String.valueOf(data.getResult()),
+                telemetryDeclarerHand,
+                telemetrySkatFound,
+                telemetryDiscards
             );
         } catch (Throwable ignore) { /* logging must not break the game */ }
 
@@ -949,6 +966,23 @@ public class SkatGame {
         }
 
         doSleep(maxSleep);
+    }
+
+    private static String cardsToCsv(final Iterable<Card> cards) {
+        if (cards == null) {
+            return "";
+        }
+        final StringBuilder sb = new StringBuilder();
+        for (final Card card : cards) {
+            if (card == null) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(',');
+            }
+            sb.append(card.toString());
+        }
+        return sb.toString();
     }
 
     private void doSleep(final int milliseconds) {
@@ -1047,6 +1081,9 @@ public class SkatGame {
     public void setDeclarer(final Player declarer) {
         data.setDeclarer(declarer);
         eventBus.post(new DeclarerChangedEvent(tableName, declarer));
+        if (telemetryDeclarerHand.isEmpty() && declarer != null) {
+            telemetryDeclarerHand = cardsToCsv(data.getPlayerCards(declarer));
+        }
     }
 
     /**
