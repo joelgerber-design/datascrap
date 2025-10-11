@@ -25,7 +25,10 @@ public final class GameCsvLogger {
                            Integer declarerScore,
                            Integer opponentScore,
                            Boolean won,
-                           String gameValueText) {
+                           String gameValueText,
+                           String declarerHand,
+                           String skatFound,
+                           String discards) {
         try {
             Path dir = Paths.get(DEFAULT_DIR);
             Files.createDirectories(dir);
@@ -39,7 +42,8 @@ public final class GameCsvLogger {
                 if (newFile) {
                     w.write(String.join(";", new String[]{
                             "timestamp","table","game_type","declarer","bid",
-                            "declarer_score","opponent_score","won","game_value"
+                            "declarer_score","opponent_score","won","game_value",
+                            "declarer_hand_10","skat_found_2","discards_2"
                     }));
                     w.newLine();
                 }
@@ -52,7 +56,10 @@ public final class GameCsvLogger {
                         s(n(decl(declarerScore))),
                         s(n(decl(opponentScore))),
                         s(won == null ? "" : (won ? "1" : "0")),
-                        s(gameValueText)
+                        s(gameValueText),
+                        s(declarerHand),
+                        s(skatFound),
+                        s(discards)
                 });
                 w.write(line);
                 w.newLine();
