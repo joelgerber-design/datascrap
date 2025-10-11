@@ -14,6 +14,8 @@ import org.jskat.util.rule.SkatRule;
 import org.jskat.util.rule.SkatRuleFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.jskat.telemetry.Telemetry;
+import org.jskat.telemetry.GameCsvLogger;
 
 import java.util.HashMap;
 import java.util.List;
@@ -778,6 +780,24 @@ public class SkatGame {
         while (!cardAccepted && !aiPlayerPlayedSchwarz) {
 
             try {
+                // Telemetry: start decision with legal cards for the active player
+                java.util.Map<String,String> info = new java.util.HashMap<>();
+                info.put("phase", "TRICK_PLAY");
+                info.put("forehand", String.valueOf(trickForeHand));
+                info.put("player", String.valueOf(currPlayer));
+                info.put("first_trick_card", firstTrickCard == null ? "" : firstTrickCard.toString());
+                java.util.List<String> legalMoves = new java.util.ArrayList<>();
+                for (final Card c : data.getPlayerCards(currPlayer)) {
+                    try {
+                        if (rules.isCardAllowed(data.getGameType(), firstTrickCard, data.getPlayerCards(currPlayer), c)) {
+                            legalMoves.add(c.toString());
+                        }
+                    } catch (Throwable ignore) { /* safety: never break the game due to telemetry */ }
+                }
+                Telemetry.get().decision().startDecision(tableName, info, legalMoves);
+            } catch (Throwable ignore) { /* no-op */ }
+
+            try {
                 // ask player for the next card
                 playedCard = skatPlayer.playCard();
             } catch (final Exception exp) {
@@ -799,6 +819,7 @@ public class SkatGame {
             } else {
 
                 cardAccepted = true;
+                try { Telemetry.get().decision().commitChosenCard(tableName, playedCard == null ? "" : playedCard.toString(), 0.0); } catch (Throwable ignore) { /* no-op */ }
             }
         }
 
@@ -901,6 +922,18 @@ public class SkatGame {
 
         // FIXME (jan 07.12.2010) don't let a data class calculate it's values
         data.calcResult();
+        try {
+            GameCsvLogger.log(
+                tableName,
+                String.valueOf(data.getGameType()),
+                data.getDeclarer() == null ? null : data.getDeclarer().toString(),
+                data.getMaxBidValue(),
+                data.getDeclarerScore(),
+                data.getOpponentScore(),
+                (data.isGameLost() ? Boolean.FALSE : Boolean.TRUE),
+                String.valueOf(data.getResult())
+            );
+        } catch (Throwable ignore) { /* logging must not break the game */ }
 
         log.debug("game value=" + data.getResult() + ", bid value="
                 + data.getMaxBidValue());
